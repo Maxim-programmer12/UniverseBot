@@ -1,5 +1,11 @@
-import requests
+from itertools import combinations as combo_repl
+import re
 
-response = requests.get("https://v6.exchangerate-api.com/v6/50a091e682a968dba8d6f9f8/latest/USD")
+combo = ["{", "/", "a", "b", "c", "d", "e", "f", "g", "h", "i", "A", "B", "C", "D", "E", "F", "G", "1", "2", "3", "4", "-", "@", "$", "^", "*", "5", "6", "7"]
 
-print(response.json()["conversion_rates"])
+lst = ["".join(s) for s in combo_repl(combo, 8)][:80]
+
+print(lst)
+
+for s in lst:
+    print(re.findall(r"^(?=.*\d).{8,}$", s))
