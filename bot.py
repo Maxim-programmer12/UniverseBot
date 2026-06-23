@@ -6,7 +6,7 @@ import asyncio
 from config import (
     get_token
 )
-import feauteres as ft
+import features as ft
 
 TOKEN = get_token()
 

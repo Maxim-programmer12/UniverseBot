@@ -46,6 +46,7 @@ async def help(message: types.Message):
         "┃<code>/help</code> -> помощь по командам в чат-боте.\n"
         "┃<code>/translate [язык] [текст]</code> -> перевести текст (пример:  ┃/translate english привет, мир!).\n"
         "┃<code>/convertate [валюта]</code> -> конвертировать валюту в основные ┃ единицы (пример: /convertate USD).\n"
+        "┃<code>/generate [размер (от 8)]</code> -> сгенерировать надёжный пароль (стандартно 8).\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"Дата: <code>{parse_date}</code>."
     )
