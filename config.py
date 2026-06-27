@@ -8,7 +8,7 @@ import json
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_DIR = BASE_DIR / "users.db"
+DB_PASSW = os.getenv("DB_PASSWORD")
 CONV_APIKEY = os.getenv("CONVAPIKEY")
 
 def get_token() -> Union[str, None]:

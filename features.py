@@ -36,7 +36,7 @@ def include_all_router(dp: Dispatcher, routers: Union[List[Router], Tuple[Router
     for router in routers:
         dp.include_router(router)
 
-def make_code(action: str, len_code: int = 8, password: str = "") -> str:
+def make_code(action: str, password: str = "") -> str:
     if action in ["1", "сгенерировать надёжный пароль"]:
         return "" # Генератор пароля сделать!
     else:
