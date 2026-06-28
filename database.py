@@ -1,15 +1,21 @@
 import asyncpg
 import asyncio
-from config import DB_PASSW
+from config import (
+    DB_PASSW, 
+    DB_HOST, 
+    DB_PORT, 
+    DB_USER,
+    DB_DATAB
+)
 from typing import Tuple, Union, Dict
 
 async def run_query(sql: str, params: Tuple = (), fetch: bool = False) -> Union[Dict, None]:
     conn = await asyncpg.connect(
-        user="postgres",
+        user=DB_USER,
         password=DB_PASSW,
-        database="postgres",
-        host="localhost",
-        port="5444"
+        database=DB_DATAB,
+        host=DB_HOST,
+        port=DB_PORT
     )
     tr = conn.transaction()
     await tr.start()
@@ -31,7 +37,7 @@ async def run_query(sql: str, params: Tuple = (), fetch: bool = False) -> Union[
 async def init_db() -> None:
     await run_query(
         """CREATE TABLE IF NOT EXISTS users(
-            id INTEGER PRIMARY KEY,
+            id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             username VARCHAR(50) NOT NULL,
             user_id INTEGER UNIQUE
         );"""
