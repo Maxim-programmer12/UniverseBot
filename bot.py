@@ -2,16 +2,51 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.fsm.storage.base import DefaultKeyBuilder
+from redis import Redis
 import asyncio
 from config import (
-    get_token
+    get_token,
+    DB_HOST,
+    DB_PORT2,
+    DB_PASSW2,
+    get_logger
 )
 import features as ft
+import database as db
 
 TOKEN = get_token()
+logger = get_logger()
+
+redis_client = Redis(
+    host=DB_HOST,
+    port=DB_PORT2,
+    db=0,
+    password=DB_PASSW2
+)
+
+if redis_client:
+    redis = RedisStorage(
+        redis=redis_client,
+        key_builder=DefaultKeyBuilder(
+            prefix="fsm",
+            with_bot_id=True,
+            with_destiny=True
+        )
+    )
+else:
+    logger.critical("Произошла критическая ошибка! Не удалось подключиться к СУБД REDIS.")
+    redis = None
 
 bot = Bot(token=TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-dp = Dispatcher()
+dp = Dispatcher(redis=redis)
+
+try:
+    asyncio.run(db.init_db())
+
+except ConnectionRefusedError as ce:
+    logger.critical(f"Произошла критическая ошибка! {ce}")
 
 @dp.message(Command("start"))
 async def start(message: types.Message):
@@ -32,7 +67,7 @@ async def translate(message: types.Message):
     lang = args[1]
     trans_text = " ".join(args[2:])
 
-    translation = await ft.translate_text(lang, trans_text)
+    translation = await ft._translate_text(lang, trans_text)
     
     await message.answer(f"Результат перевода\n{' '*17}⬇️\n{translation}")
 
