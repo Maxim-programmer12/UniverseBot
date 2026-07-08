@@ -32,7 +32,7 @@ def get_token() -> Union[str, None]:
 def get_logger() -> logging.Logger:
     return logging.getLogger(__name__)
 
-async def open_json(filename: str):
+async def open_json(filename: str) -> Union[List, Dict]:
     try:
         async with aiofiles.open(BASE_DIR / filename, "r", encoding="utf-8") as f:
             file = await f.read()
@@ -42,4 +42,4 @@ async def open_json(filename: str):
     
     except json.JSONDecodeError:
         get_logger().error(f"Произошла ошибка! Не удалось открыть файл {filename}.")
-# ━, ┃, 🔹.
+# ━, ┃, 🔹, →.

@@ -15,6 +15,7 @@ from config import (
 )
 import features as ft
 import database as db
+import sys
 
 TOKEN = get_token()
 logger = get_logger()
@@ -37,6 +38,8 @@ if redis_client:
     )
 else:
     logger.critical("Произошла критическая ошибка! Не удалось подключиться к СУБД REDIS.")
+    sys.exit(1)
+
     redis = None
 
 bot = Bot(token=TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
@@ -47,6 +50,7 @@ try:
 
 except ConnectionRefusedError as ce:
     logger.critical(f"Произошла критическая ошибка! {ce}")
+    sys.exit(1)
 
 @dp.message(Command("start"))
 async def start(message: types.Message):
@@ -67,12 +71,12 @@ async def translate(message: types.Message):
     lang = args[1]
     trans_text = " ".join(args[2:])
 
-    translation = await ft._translate_text(lang, trans_text)
+    translation = await ft.translate_text(lang, trans_text)
     
     await message.answer(f"Результат перевода\n{' '*17}⬇️\n{translation}")
 
 async def main():
-    ft.include_all_router(dp, (ft.help_router, ft.conv_val_router, ft.gen_code_router))
+    ft.include_all_routers(dp, (ft.help_router, ft.conv_val_router, ft.gen_code_router))
 
     await dp.start_polling(bot)
 

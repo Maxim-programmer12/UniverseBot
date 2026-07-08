@@ -4,7 +4,10 @@ import datetime as dt
 from deep_translator import GoogleTranslator
 import httpx
 from typing import *
-from config import open_json, CONV_APIKEY
+from config import (
+    open_json, 
+    CONV_APIKEY
+)
 import asyncio
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -18,11 +21,11 @@ class AllStates(StatesGroup):
     start_gen_code = State()
     do_gen_code = State()
 
-async def _translate_text(lang: str, text: str) -> str:
+async def translate_text(lang: str, text: str) -> str:
     sup_langs = GoogleTranslator().get_supported_languages()
 
     if lang.lower() not in sup_langs:
-        return f"Язык <b>{lang}</b> не существует/не поддерживается!\nДоступные языки:\n<b>{sup_langs[:20]} и др.</b>"
+        return f"Язык <b>{lang}</b> не существует/не поддерживается!\nДоступные языки ниже\n<b>{', '.join(sup_langs[:20])} и др.</b>"
     translation = GoogleTranslator(source="auto", target=lang.lower()).translate(text)
 
     return f"<b>{translation}</b>" if translation else "К сожалению, не удалось перевести текст.\nПопробуй ещё раз!"
@@ -32,7 +35,7 @@ async def _convertate_valute(data: Dict) -> Tuple[Dict, List]:
 
     return {valutes.get(k): v for k, v in data.items() if valutes.get(k)}, [k for k, _ in data.items() if valutes.get(k)]
 
-def include_all_router(dp: Dispatcher, routers: Union[List[Router], Tuple[Router]]) -> None:
+def include_all_routers(dp: Dispatcher, routers: Union[List[Router], Tuple[Router]]) -> None:
     for router in routers:
         dp.include_router(router)
 
@@ -42,7 +45,7 @@ def _make_code(action: str, password: str = "") -> str:
     else:
         scan_password = zxcvbn(password) if password else "нет"
 
-        return f"Надёжность пароля(1 - ужасный, 4 - реальный мастхэв) <b>{password}</b>: <code>{scan_password['score']}/4</code>.\n", f"Время, нужное для взлома этого пароля: <code>{scan_password['crack_times_display']['online_throttling_100_per_hour']}</code>"
+        return f"Надёжность пароля(1 - ужасный, 4 - реальный мастхэв) <b>{password}</b>\n<code>{scan_password['score']}/4</code>.\n", f"Время, нужное для взлома этого пароля\n<code>{scan_password['crack_times_display']['online_throttling_100_per_hour']}</code>"
 
 @help_router.message(Command("help"))
 async def help(message: types.Message):
@@ -54,10 +57,10 @@ async def help(message: types.Message):
     card_text = (
         "🔹<i><b>Функции и команды чат-бота</b></i>🔹\n"
         "━━━━━━━━━━━━━━━━━━\n"
-        "📖 <code>/help</code> -> помощь по командам в чат-боте.\n"
-        "🔖<code>/translate [язык] [текст]</code> -> перевести текст (пример: /translate english привет, мир!).\n"
-        "💱 <code>/convertate [валюта]</code> -> конвертировать валюту в основные единицы (пример: /convertate USD).\n"
-        "🔑 <code>/gen_code</code> -> сгенерировать надёжный/проверить на надёжность пароль (стандартно 8).\n"
+        "📖 <code>/help</code> → помощь по командам в чат-боте.\n"
+        "🔖 <code>/translate [язык] [текст]</code> → перевести текст.\n"
+        "💱 <code>/convertate [валюта]</code> → конвертировать валюту в основные единицы.\n"
+        "🔑 <code>/gen_code</code> → сгенерировать надёжный/проверить на надёжность пароль.\n"
         "━━━━━━━━━━━━━━━━━━\n"
         f"Дата: <code>{parse_date}</code>."
     )
@@ -80,6 +83,8 @@ async def convertate_val(message: types.Message):
     async with httpx.AsyncClient() as client:
         try:
             response = await client.get(f"https://v6.exchangerate-api.com/v6/{CONV_APIKEY}/latest/{this_val}")
+            await response.raise_for_status()
+            
             all_info = list()
 
             data: Dict = response.json()["conversion_rates"]
@@ -90,17 +95,17 @@ async def convertate_val(message: types.Message):
 
             i = 0
 
-            for k, v in value.items():
-                all_info.append(f"<b>{valute[i]}</b> <i>({k})</i> -> <code>{v}</code> (<i>цена</i>)\n")
+            for _, v in value.items():
+                all_info.append(f"<b>{valute[i]}</b> → <code>{v}</code>\n")
                 i += 1
-            await message.answer(f"Курс валюты <b>1 {this_val}</b>:\n\n{''.join(all_info)}")
+            await message.answer(f"Курс валюты <b>1 {this_val}</b> (валюта → цена)\n\n{''.join(all_info)}")
 
         except httpx.HTTPStatusError:
             await message.answer(f"Произошла ошибка! Не удалось конвертировать валюту {this_val}.")
 
 @gen_code_router.message(Command("gen_code"))
 async def generate_code(message: types.Message, state: FSMContext):
-    await message.reply("Хорошо, напиши на следующей строке, что ты хочешь сделать(цифру/текст):\n"
+    await message.reply("Хорошо, напиши на следующей строке, что ты хочешь сделать(цифру/текст)\n"
                         "1. <code>Сгенерировать надёжный пароль</code>;\n2. <code>Проверить надёжность пароля</code>.")
     
     await state.set_state(AllStates.start_gen_code)
@@ -113,7 +118,7 @@ async def what_kind_of_text(message: types.Message, state: FSMContext):
         text = "Функция на стадии разработки... 🛠️"
 
     if user_answer in ["2", "проверить надёжность пароля"]:
-        text = "Отлично! Теперь напиши на следующей строке, какой пароль проверить на безопасность."
+        text = "Отлично! Теперь напиши на следующей строке пароль, который нужно проверить на безопасность."
     await message.reply(text)
 
     await state.clear()
