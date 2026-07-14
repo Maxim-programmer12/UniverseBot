@@ -1,5 +1,6 @@
-from aiogram import Router, types, Dispatcher
+from aiogram import Router, types, Dispatcher, F
 from aiogram.filters import Command
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 import datetime as dt
 from deep_translator import GoogleTranslator
 import httpx
@@ -18,7 +19,6 @@ conv_val_router = Router()
 gen_code_router = Router()
 
 class AllStates(StatesGroup):
-    start_gen_code = State()
     do_gen_code = State()
 
 async def translate_text(lang: str, text: str) -> str:
@@ -45,7 +45,7 @@ def _make_code(action: str, password: str = "") -> str:
     else:
         scan_password = zxcvbn(password) if password else "нет"
 
-        return f"Надёжность пароля(1 - ужасный, 4 - реальный мастхэв) <b>{password}</b>\n<code>{scan_password['score']}/4</code>.\n", f"Время, нужное для взлома этого пароля\n<code>{scan_password['crack_times_display']['online_throttling_100_per_hour']}</code>"
+        return f"Надёжность пароля <b>{password}</b>\n<code>{scan_password['score']}/4 (1 - ужасный, 4 - реальный мастхэв)</code>.\n", f"Время, нужное для взлома этого пароля\n<code>{scan_password['crack_times_display']['online_throttling_100_per_hour']}</code>"
 
 @help_router.message(Command("help"))
 async def help(message: types.Message):
@@ -104,38 +104,37 @@ async def convertate_val(message: types.Message):
             await message.answer(f"Произошла ошибка! Не удалось конвертировать валюту {this_val}.")
 
 @gen_code_router.message(Command("gen_code"))
-async def generate_code(message: types.Message, state: FSMContext):
-    await message.reply("Хорошо, напиши на следующей строке, что ты хочешь сделать(цифру/текст)\n"
-                        "1. <code>Сгенерировать надёжный пароль</code>;\n2. <code>Проверить надёжность пароля</code>.")
-    
-    await state.set_state(AllStates.start_gen_code)
+async def generate_code(message: types.Message):
+    keyboard = InlineKeyboardBuilder()
 
-@gen_code_router.message(AllStates.start_gen_code)
-async def what_kind_of_text(message: types.Message, state: FSMContext):
-    user_answer = message.text.lower()
+    keyboard.button(text="Сгенерировать надёжный пароль", callback_data="generate_passw")
+    keyboard.button(text="Проверить надёжность пароля", callback_data="secure_passw")
 
-    if user_answer in ["1", "сгенерировать надёжный пароль"]:
-        text = "Функция на стадии разработки... 🛠️"
+    keyboard.adjust(1)
 
-    if user_answer in ["2", "проверить надёжность пароля"]:
-        text = "Отлично! Теперь напиши на следующей строке пароль, который нужно проверить на безопасность."
-    await message.reply(text)
+    await message.answer(text="⬇️ Выбери команду ниже", reply_markup=keyboard.as_markup())
 
-    await state.clear()
-    await state.update_data(total_answer=user_answer)
+@gen_code_router.callback_query(F.data.in_({"generate_passw", "secure_passw"}))
+async def what_exactly(callback: types.CallbackQuery, state: FSMContext):
+    await callback.answer()
 
+    if callback.data == "secure_passw":
+        await callback.message.answer("Отлично! Теперь напиши пароль, который нужно проверить на безопасность.")
+    else:
+        await callback.message.answer("Функция на стадии разработки! 🛠️")
     await state.set_state(AllStates.do_gen_code)
+    await state.update_data(total_answer=callback.data)
 
 @gen_code_router.message(AllStates.do_gen_code)
 async def secure_password(message: types.Message, state: FSMContext):
-    password = message.text
+    curr_text = message.text
     user_answer = (await state.get_data()).get("total_answer")
 
-    if user_answer in ["1", "сгенерировать надёжный пароль"]:
+    if user_answer == "generate_passw":
         pass # Сделать логику генерации пароля!
     
-    if user_answer in ["2", "проверить надёжность пароля"]:
-        await message.answer("".join(_make_code(action=user_answer, password=password)))
+    if user_answer == "secure_passw":
+        await message.answer("".join(_make_code(action=user_answer, password=curr_text)))
     await state.clear()
 
 if __name__ == "__main__":
