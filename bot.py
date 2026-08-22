@@ -45,15 +45,8 @@ else:
 bot = Bot(token=TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher(redis=redis)
 
-try:
-    asyncio.run(db.init_db())
-
-except ConnectionRefusedError as ce:
-    logger.critical(f"Произошла критическая ошибка! {ce}")
-    sys.exit(1)
-
 @dp.message(Command("start"))
-async def start(message: types.Message):
+async def start(message: types.Message) -> None:
     bot_user = await bot.get_me()
 
     await message.answer(f"Привет, {message.from_user.first_name}!\n"
@@ -61,24 +54,37 @@ async def start(message: types.Message):
                          "Чтобы воспользоваться моим функционалом, напиши <i><b>/help.</b></i>")
 
 @dp.message(Command("translate"))
-async def translate(message: types.Message):
+async def translate(message: types.Message) -> None:
     args = message.text.split(" ")
 
     if len(args) < 3:
-        await message.reply(f"Ошибка: <b>ты передал недостаточно аргументов!</b>\n"
-                             "Надо так: <i><b>/translate [язык] [текст]</b></i>.")
+        await message.reply(f"Ошибка! <b>ты передал недостаточно информации!</b>\n"
+                             "Формат: <i><b>/translate [язык] [текст]</b></i>.\n"
+                             "Пример: <code>/translate english привет</code>.")
         return
     lang = args[1]
     trans_text = " ".join(args[2:])
 
     translation = await ft.translate_text(lang, trans_text)
     
-    await message.answer(f"Результат перевода\n{' '*17}⬇️\n{translation}")
+    await message.answer(f"Результат перевода\n```Translate\n{translation}```",
+                         parse_mode="Markdown")
 
-async def main():
-    ft.include_all_routers(dp, (ft.help_router, ft.conv_val_router, ft.gen_code_router))
+async def main() -> None:
+    pool = await db.crt_pool()
 
-    await dp.start_polling(bot)
+    await db.init_db(pool)
+    ft.include_all_routers(dp, (ft.help_router, 
+                                ft.conv_val_router, 
+                                ft.gen_code_router, 
+                                ft.randomiser,
+                                ft.qr_code))
+
+    try:
+        await dp.start_polling(bot)
+
+    finally:
+        await pool.close()
 
 if __name__ == "__main__":
     asyncio.run(main())
